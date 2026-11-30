@@ -366,7 +366,7 @@ async function cargarImagenesDetalle(id){
   if(error){console.error(error);area.innerHTML='<div class="modal-label">Diseños adjuntos</div><div class="modal-value">No se pudieron cargar las imágenes.</div>';return;}
   if(!data||!data.length){area.innerHTML='<div class="modal-label">Diseños adjuntos</div><div class="modal-value">Sin imágenes adjuntas.</div>';return;}
   const urls=[];
-  for(const im of data){const {data:sd,error:se}=await sb.storage.from("fotos").createSignedUrl(im.ruta,3600);if(!se&&sd?.signedUrl)urls.push({url:sd.signedUrl,label:im.etiqueta||"Diseño"});}
+  for(const im of data){const {data:sd,error:se}=await sb.storage.from("Fotos").createSignedUrl(im.ruta,3600);if(!se&&sd?.signedUrl)urls.push({url:sd.signedUrl,label:im.etiqueta||"Diseño"});}
   area.innerHTML='<div class="modal-label">Diseños adjuntos</div><div class="image-preview">'+urls.map(x=>'<a target="_blank" rel="noopener"><img src="'+x.url+'" alt="'+escapar(x.label)+'"></a>').join('')+'</div>';
   area.querySelectorAll('a').forEach((a,i)=>a.href=urls[i].url);
 }
@@ -509,7 +509,7 @@ document.getElementById("saveNewOrder").addEventListener("click",async()=>{
  try{
   const {data:pedido,error}=await sb.from("pedidos").insert({cliente,descripcion,estado:"Pendiente"}).select().single();if(error)throw error;pedidoCreado=pedido;
   const prendasInsert=prendas.map(x=>({...x,pedido:pedido.id}));const {error:ep}=await sb.from("prendas").insert(prendasInsert);if(ep)throw ep;
-  for(const f of fotos){const safeName=f.name.replace(/[^a-zA-Z0-9._-]/g,"_");const ruta="pedidos/"+pedido.id+"/"+Date.now()+"_"+safeName;const {error:up}=await sb.storage.from("fotos").upload(ruta,f,{cacheControl:"3600",upsert:false});if(up)throw up;rutasSubidas.push({ruta,etiqueta:f.name});}
+  for(const f of fotos){const safeName=f.name.replace(/[^a-zA-Z0-9._-]/g,"_");const ruta="pedidos/"+pedido.id+"/"+Date.now()+"_"+safeName;const {error:up}=await sb.storage.from("Fotos").upload(ruta,f,{cacheControl:"3600",upsert:false});if(up)throw up;rutasSubidas.push({ruta,etiqueta:f.name});}
   if(rutasSubidas.length){const {error:im}=await sb.from("imagenes_pedido").insert(rutasSubidas.map(x=>({pedido:pedido.id,ruta:x.ruta,etiqueta:x.etiqueta})));if(im)throw im;}
   alert("¡Pedido #"+pedido.id+" registrado correctamente!");newOrderBg.classList.remove("open");limpiarNuevoPedido();await cargarPedidos();
  }catch(err){console.error(err);let extra="";if(pedidoCreado)extra=" El pedido #"+pedidoCreado.id+" pudo quedar creado parcialmente; revisa Supabase antes de volver a intentarlo.";alert("No se pudo completar el registro: "+(err.message||err.error_description||err.toString())+extra);}
