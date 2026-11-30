@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LEYAL | Producción</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root {
   --green:#153c35;--green2:#21594d;--bg:#f4f6f5;
@@ -336,11 +337,13 @@ async function abrirDetalle(id){
   document.getElementById("modalContent").innerHTML=`
     <div class="modal-row"><div class="modal-label">Cliente</div><div class="modal-value">${escapar(pedidoAbierto.cliente||"Sin cliente")}</div></div>
     <div class="modal-row"><div class="modal-label">Descripción</div><div class="modal-value">${escapar(pedidoAbierto.descripcion||"Sin descripción")}</div></div>
+    <div id="orderImagesArea" class="modal-row"><div class="modal-label">Diseños adjuntos</div><div class="modal-value">Cargando imágenes...</div></div>
     <div class="modal-row"><div class="modal-label">Prendas registradas</div><div class="modal-value">${pedidoAbierto.cantidadPrendas}</div></div>
     <div class="modal-row"><div class="modal-label">Estado</div><div class="modal-value">${escapar(pedidoAbierto.estado||"Pendiente")}</div></div>
     <div class="modal-row"><div class="modal-label">Fecha de registro</div><div class="modal-value">${pedidoAbierto.created_at?new Date(pedidoAbierto.created_at).toLocaleString("es-PE"):"No disponible"}</div></div>
   `;
 
+  cargarImagenesDetalle(pedidoAbierto.id);
   const actionArea=document.getElementById("actionArea");
   actionArea.innerHTML="";
 
@@ -355,6 +358,17 @@ async function abrirDetalle(id){
   }
 
   modalBg.classList.add("open");
+}
+
+async function cargarImagenesDetalle(id){
+  const area=document.getElementById("orderImagesArea"); if(!area)return;
+  const {data,error}=await sb.from("imagenes_pedido").select("ruta,etiqueta").eq("pedido",id);
+  if(error){console.error(error);area.innerHTML='<div class="modal-label">Diseños adjuntos</div><div class="modal-value">No se pudieron cargar las imágenes.</div>';return;}
+  if(!data||!data.length){area.innerHTML='<div class="modal-label">Diseños adjuntos</div><div class="modal-value">Sin imágenes adjuntas.</div>';return;}
+  const urls=[];
+  for(const im of data){const {data:sd,error:se}=await sb.storage.from("fotos").createSignedUrl(im.ruta,3600);if(!se&&sd?.signedUrl)urls.push({url:sd.signedUrl,label:im.etiqueta||"Diseño"});}
+  area.innerHTML='<div class="modal-label">Diseños adjuntos</div><div class="image-preview">'+urls.map(x=>'<a target="_blank" rel="noopener"><img src="'+x.url+'" alt="'+escapar(x.label)+'"></a>').join('')+'</div>';
+  area.querySelectorAll('a').forEach((a,i)=>a.href=urls[i].url);
 }
 
 async function marcarEntregado(id){
@@ -459,20 +473,48 @@ async function iniciar(){
   }
 }
 
-// Interfaz inicial del registro de pedido
+// Registro funcional de pedidos: Excel, prendas, imágenes y guardado
 const newOrderBg=document.getElementById("newOrderBg");
 const garmentRows=document.getElementById("garmentRows");
+const excelStatus=document.getElementById("excelStatus");
 function agregarFilaPrenda(datos={}){
  const row=document.createElement("div"); row.className="garment-row";
  row.innerHTML=`<input placeholder="Nombre" value="${escapar(datos.nombre||"")}" class="g-nombre"><input placeholder="Talla" value="${escapar(datos.talla||"")}" class="g-talla"><input placeholder="Número" value="${escapar(datos.numero||"")}" class="g-numero"><input placeholder="Corte" value="${escapar(datos.corte||"")}" class="g-corte"><button type="button" title="Eliminar" style="border:0;background:#f4e7e7;border-radius:8px;cursor:pointer">×</button>`;
  row.querySelector("button").onclick=()=>row.remove(); garmentRows.appendChild(row);
 }
+function leerPrendasFormulario(){return Array.from(garmentRows.querySelectorAll(".garment-row")).map(r=>({nombre:r.querySelector(".g-nombre").value.trim(),talla:r.querySelector(".g-talla").value.trim(),numero:r.querySelector(".g-numero").value.trim(),corte:r.querySelector(".g-corte").value.trim()})).filter(x=>x.nombre||x.talla||x.numero||x.corte);}
+function limpiarNuevoPedido(){document.getElementById("newCliente").value="";document.getElementById("newDescripcion").value="";document.getElementById("newFotos").value="";document.getElementById("excelFile").value="";document.getElementById("newFotoPreview").innerHTML="";document.getElementById("excelStatus").textContent="";garmentRows.innerHTML="";agregarFilaPrenda();}
 document.getElementById("newOrderBtn").onclick=()=>{newOrderBg.classList.add("open");if(!garmentRows.children.length)agregarFilaPrenda();};
 document.getElementById("closeNewOrder").onclick=()=>newOrderBg.classList.remove("open");
 newOrderBg.addEventListener("click",e=>{if(e.target===newOrderBg)newOrderBg.classList.remove("open")});
 document.getElementById("addGarmentRow").onclick=()=>agregarFilaPrenda();
 document.getElementById("newFotos").addEventListener("change",e=>{const preview=document.getElementById("newFotoPreview");preview.innerHTML="";Array.from(e.target.files||[]).forEach(file=>{const img=document.createElement("img");img.alt=file.name;img.src=URL.createObjectURL(file);preview.appendChild(img);});});
-// El importador Excel y el guardado se implementarán en el siguiente paso, manteniendo este formulario como base.
+function normalizarCabecera(v){return String(v||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");}
+document.getElementById("excelFile").addEventListener("change",async e=>{
+ const file=e.target.files?.[0];if(!file)return;excelStatus.style.color="#26764d";excelStatus.textContent="Leyendo archivo...";
+ try{const bytes=await file.arrayBuffer();const wb=XLSX.read(bytes,{type:"array"});const sheet=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(sheet,{defval:""});if(!rows.length)throw new Error("El archivo no contiene filas de datos.");
+ const aliases={nombre:["nombre","name","prenda","jugador"],talla:["talla","size"],numero:["numero","número","number","num"],corte:["corte","fit","tipo de corte"],item:["item","itm","fila"]};
+ const headers=Object.keys(rows[0]);const map={};for(const key of Object.keys(aliases)){map[key]=headers.find(h=>aliases[key].map(normalizarCabecera).includes(normalizarCabecera(h)));}
+ if(!map.nombre||!map.talla||!map.numero)throw new Error("No identifico las columnas obligatorias. Se requieren nombre, talla y numero. Revisa los encabezados de tu Excel.");
+ const parsed=rows.map(r=>({nombre:String(r[map.nombre]||"").trim(),talla:String(r[map.talla]||"").trim(),numero:String(r[map.numero]||"").trim(),corte:map.corte?String(r[map.corte]||"").trim():""})).filter(x=>x.nombre||x.talla||x.numero||x.corte);
+ if(!parsed.length)throw new Error("No encontré prendas con datos en el archivo.");garmentRows.innerHTML="";parsed.forEach(agregarFilaPrenda);excelStatus.textContent="Se cargaron "+parsed.length+" prendas desde Excel. Puedes editarlas antes de guardar.";
+ }catch(err){excelStatus.style.color="#b13d3d";excelStatus.textContent=err.message||"Error leyendo el archivo.";console.error(err);}
+});
+document.getElementById("saveNewOrder").addEventListener("click",async()=>{
+ const btn=document.getElementById("saveNewOrder");const cliente=document.getElementById("newCliente").value.trim();const descripcion=document.getElementById("newDescripcion").value.trim();const prendas=leerPrendasFormulario();const fotos=Array.from(document.getElementById("newFotos").files||[]);
+ if(!cliente){alert("Escribe el nombre del cliente.");return;}if(!prendas.length){alert("Agrega al menos una prenda, manualmente o desde Excel.");return;}
+ const user=(await sb.auth.getUser()).data.user;if(!esAdministrador(user)){alert("No tienes permiso para registrar pedidos.");return;}
+ btn.disabled=true;btn.textContent="GUARDANDO PEDIDO...";
+ let pedidoCreado=null;let rutasSubidas=[];
+ try{
+  const {data:pedido,error}=await sb.from("pedidos").insert({cliente,descripcion,estado:"Pendiente"}).select().single();if(error)throw error;pedidoCreado=pedido;
+  const prendasInsert=prendas.map(x=>({...x,pedido:pedido.id}));const {error:ep}=await sb.from("prendas").insert(prendasInsert);if(ep)throw ep;
+  for(const f of fotos){const safeName=f.name.replace(/[^a-zA-Z0-9._-]/g,"_");const ruta="pedidos/"+pedido.id+"/"+Date.now()+"_"+safeName;const {error:up}=await sb.storage.from("fotos").upload(ruta,f,{cacheControl:"3600",upsert:false});if(up)throw up;rutasSubidas.push({ruta,etiqueta:f.name});}
+  if(rutasSubidas.length){const {error:im}=await sb.from("imagenes_pedido").insert(rutasSubidas.map(x=>({pedido:pedido.id,ruta:x.ruta,etiqueta:x.etiqueta})));if(im)throw im;}
+  alert("¡Pedido #"+pedido.id+" registrado correctamente!");newOrderBg.classList.remove("open");limpiarNuevoPedido();await cargarPedidos();
+ }catch(err){console.error(err);let extra="";if(pedidoCreado)extra=" El pedido #"+pedidoCreado.id+" pudo quedar creado parcialmente; revisa Supabase antes de volver a intentarlo.";alert("No se pudo completar el registro: "+(err.message||err.error_description||err.toString())+extra);}
+ finally{btn.disabled=false;btn.textContent="GUARDAR PEDIDO";}
+});
 
 iniciar();
 </script>
