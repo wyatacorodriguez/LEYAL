@@ -118,6 +118,46 @@ button,input{font-family:inherit}
  .card-bottom{padding:12px 15px}
  .modal{padding:20px}
 }
+
+/* ===== OPTIMIZACIÓN DE PANTALLA MÓVIL LEYAL =====
+@media(max-width:700px){
+ .main{padding:15px 12px}
+ .header{gap:12px;margin-bottom:18px}
+ .header h1{font-size:23px;line-height:1.15}
+ .subtitle{font-size:12px;line-height:1.35;margin-top:5px}
+ .header-right{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .new-order-btn{grid-column:1/-1;padding:12px;font-size:14px}
+ .admin-tag{padding:10px;text-align:center;font-size:12px;display:flex;align-items:center;justify-content:center}
+ .logout{padding:10px;font-size:13px}
+ .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:15px}
+ .stat{padding:11px 8px;border-radius:12px;min-width:0;text-align:center}
+ .stat-label{font-size:10px;line-height:1.25;min-height:25px;display:flex;align-items:center;justify-content:center}
+ .stat-value{font-size:22px;margin-top:5px}
+ .toolbar{padding:12px;border-radius:13px;margin-bottom:14px}
+ .search{padding:11px 12px;font-size:13px}
+ .filters{gap:6px;margin-top:10px}
+ .filter{flex:1;text-align:center;padding:9px 10px;font-size:12px}
+ .section-heading{margin:16px 0 12px;gap:8px}
+ .section-heading h2{font-size:16px}
+ .order-count{font-size:11px}
+ .orders{gap:12px}
+ .card-top{gap:11px;padding:12px}
+ .preview{width:78px;height:86px;font-size:10px;padding:6px}
+ .card-info h3{font-size:15px}
+ .order-code{font-size:11px;margin-bottom:5px}
+ .desc{font-size:12px}
+ .status{font-size:10px;padding:6px 8px;margin-top:8px}
+ .card-bottom{padding:10px 12px}
+ .card-meta{font-size:11px}
+ .view-btn{padding:9px 12px;font-size:12px}
+}
+@media(max-width:380px){
+ .stat-label{font-size:9px}
+ .stat-value{font-size:20px}
+ .admin-tag,.logout{font-size:11px}
+ .card-meta{max-width:52%;line-height:1.35}
+}
+
 </style>
 </head>
 <body>
@@ -367,8 +407,18 @@ async function abrirDetalle(id){
     btn.addEventListener("click",()=>marcarEntregado(pedidoAbierto.id));
     actionArea.appendChild(btn);
   }else{
-    actionArea.innerHTML='<div class="status delivered">✓ Pedido entregado</div>';
+    const status=document.createElement("div");
+    status.className="status delivered";
+    status.textContent="✓ Pedido entregado";
+    actionArea.appendChild(status);
   }
+
+  const deleteBtn=document.createElement("button");
+  deleteBtn.className="deliver-btn";
+  deleteBtn.style.cssText="width:100%;background:#b42318;margin-top:12px";
+  deleteBtn.textContent="🗑  ELIMINAR PEDIDO DEFINITIVAMENTE";
+  deleteBtn.addEventListener("click",()=>eliminarPedido(pedidoAbierto.id));
+  actionArea.appendChild(deleteBtn);
 
   modalBg.classList.add("open");
 }
@@ -405,6 +455,38 @@ async function cargarImagenesDetalle(id){
   for(const im of data){const {data:sd,error:se}=await sb.storage.from("Fotos").createSignedUrl(im.ruta,3600);if(!se&&sd?.signedUrl)urls.push({url:sd.signedUrl,label:im.etiqueta||"Diseño"});}
   area.innerHTML='<div class="modal-label">Diseños adjuntos</div><div class="image-preview">'+urls.map(x=>'<a target="_blank" rel="noopener"><img src="'+x.url+'" alt="'+escapar(x.label)+'"></a>').join('')+'</div>';
   area.querySelectorAll('a').forEach((a,i)=>a.href=urls[i].url);
+}
+
+
+async function eliminarPedido(id){
+  const user=(await sb.auth.getUser()).data.user;
+  if(!esAdministrador(user)){alert("No tienes permiso para eliminar pedidos.");return;}
+  const pedido=pedidos.find(p=>String(p.id)===String(id));
+  if(!pedido)return;
+  const confirmar=confirm("¿ELIMINAR DEFINITIVAMENTE EL PEDIDO #"+id+" DE " +(pedido.cliente||"ESTE CLIENTE")+"?\n\nSe eliminarán el pedido, sus prendas, los registros de imágenes y los archivos del bucket Fotos. Esta acción NO se puede deshacer.");
+  if(!confirmar)return;
+  const btn=Array.from(document.querySelectorAll("#actionArea button")).find(b=>b.textContent.includes("ELIMINAR"));
+  if(btn){btn.disabled=true;btn.textContent="ELIMINANDO PEDIDO Y ARCHIVOS...";}
+  try{
+    // Primero recupera las rutas de almacenamiento relacionadas al pedido.
+    const {data:imagenes,error:imgError}=await sb.from("imagenes_pedido").select("ruta").eq("pedido",id);
+    if(imgError)throw imgError;
+    const rutas=(imagenes||[]).map(x=>x.ruta).filter(Boolean);
+    // Elimina los archivos del bucket privado Fotos antes de eliminar el pedido.
+    if(rutas.length){const {error:storageError}=await sb.storage.from("Fotos").remove(rutas);if(storageError)throw storageError;}
+    // El FK en cascada elimina las prendas y metadata de imagen. DELETE de pedido tiene policy admin.
+    const {error:pedidoError}=await sb.from("pedidos").delete().eq("id",id);
+    if(pedidoError)throw pedidoError;
+    pedidos=pedidos.filter(p=>String(p.id)!==String(id));
+    modalBg.classList.remove("open");
+    actualizarEstadisticas();
+    mostrarPedidos();
+    alert("El pedido #"+id+" y sus datos asociados se eliminaron correctamente.");
+  }catch(err){
+    console.error("Error eliminando pedido:",err);
+    alert("No se pudo completar la eliminación. No vuelvas a intentarlo sin revisar el error.\n\n"+(err.message||err.toString()));
+    if(btn){btn.disabled=false;btn.textContent="🗑  ELIMINAR PEDIDO DEFINITIVAMENTE";}
+  }
 }
 
 async function marcarEntregado(id){
