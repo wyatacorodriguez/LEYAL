@@ -123,8 +123,7 @@ button,input{font-family:inherit}
   <aside class="sidebar">
     <div class="logo">LEYAL<small>GESTIÓN DE PRODUCCIÓN</small></div>
     <div class="menu-title">MENÚ PRINCIPAL</div>
-    <button class="nav-btn active" data-filter="Todos">▦ &nbsp; Todos los pedidos</button>
-    <button class="nav-btn" data-filter="Pendiente">◷ &nbsp; Pendientes</button>
+    <button class="nav-btn active" data-filter="Pendiente">◷ &nbsp; Pendientes</button>
     <button class="nav-btn" data-filter="Entregado">▣ &nbsp; Entregados</button>
     <div class="sidebar-footer">Administración de pedidos</div>
   </aside>
@@ -150,14 +149,13 @@ button,input{font-family:inherit}
     <section class="toolbar">
       <input class="search" id="search" type="search" placeholder="Buscar por cliente, pedido o descripción...">
       <div class="filters">
-        <button class="filter active" data-filter="Todos">Todos</button>
-        <button class="filter" data-filter="Pendiente">Pendientes</button>
+        <button class="filter active" data-filter="Pendiente">Pendientes</button>
         <button class="filter" data-filter="Entregado">Entregados</button>
       </div>
     </section>
 
     <section class="section-heading">
-      <h2>Pedidos registrados</h2>
+      <h2 id="sectionTitle">Pedidos pendientes</h2>
       <span class="order-count" id="orderCount"></span>
     </section>
     <section class="orders" id="orders"><div class="loading">Cargando pedidos...</div></section>
@@ -179,14 +177,14 @@ button,input{font-family:inherit}
 <script>
 /* ===== CONFIGURACIÓN LEYAL ===== */
 const SUPABASE_URL = "https://zqmkhnrtbcscnmbgmrnb.supabase.co";
-const SUPABASE_KEY = "sb_publishable_k-YTfkOkTOKz3CpgHAan4w_51-FaL3K";
+const SUPABASE_KEY = "INSERT INTO public.pedidos (cliente, descripcion, estado) VALUES ('CLIENTE DE PRUEBA', 'Pedido de prueba LEYAL', 'Pendiente');";
 const ADMIN_UID = "afb489e5-2684-402d-8063-fe61613bcb54";
 /* =============================== */
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let pedidos = [];
-let filtroActual = "Todos";
+let filtroActual = "Pendiente";
 let pedidoAbierto = null;
 
 const loginScreen = document.getElementById("loginScreen");
@@ -258,12 +256,14 @@ function mostrarPedidos(){
   const busqueda=searchEl.value.toLowerCase().trim();
 
   const filtrados=pedidos.filter(p=>{
-    const coincideEstado=filtroActual==="Todos"||p.estado===filtroActual;
+    const coincideEstado=p.estado===filtroActual;
     const texto=(String(p.id)+" "+(p.cliente||"")+" "+(p.descripcion||"")).toLowerCase();
     return coincideEstado&&texto.includes(busqueda);
   });
 
   document.getElementById("orderCount").textContent=filtrados.length+" pedidos";
+  document.getElementById("sectionTitle").textContent=
+    filtroActual==="Pendiente"?"Pedidos pendientes":"Pedidos entregados";
 
   if(filtrados.length===0){
     ordersEl.innerHTML='<div class="empty">No se encontraron pedidos.</div>';
@@ -404,6 +404,8 @@ document.getElementById("loginForm").addEventListener("submit",async e=>{
   }
 
   mostrarApp();
+  filtroActual="Pendiente";
+  cambiarFiltro("Pendiente");
   await cargarPedidos();
 });
 
@@ -419,6 +421,8 @@ async function iniciar(){
 
   if(session&&esAdministrador(session.user)){
     mostrarApp();
+    filtroActual="Pendiente";
+    cambiarFiltro("Pendiente");
     await cargarPedidos();
   }else{
     if(session)await sb.auth.signOut();
