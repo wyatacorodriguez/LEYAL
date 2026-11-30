@@ -4,319 +4,129 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LEYAL | Panel de producción</title>
+<title>LEYAL | Producción</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root {
-  --verde: #153c35;
-  --verde2: #21594d;
-  --fondo: #f4f6f5;
-  --blanco: #ffffff;
-  --texto: #202b28;
-  --gris: #75817c;
-  --borde: #e5eae7;
+  --green:#153c35;--green2:#21594d;--bg:#f4f6f5;
+  --white:#fff;--text:#202b28;--gray:#75817c;--border:#e5eae7;
 }
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  font-family: Arial, Helvetica, sans-serif;
-  background: var(--fondo);
-  color: var(--texto);
-}
-.app { display:flex; min-height:100vh; }
-.sidebar {
-  width:250px;
-  background:var(--verde);
-  color:white;
-  padding:28px 18px;
-  display:flex;
-  flex-direction:column;
-  flex-shrink:0;
-}
-.logo {
-  font-size:30px;
-  font-weight:800;
-  letter-spacing:4px;
-  padding:10px 12px 35px;
-}
-.logo small {
-  display:block;
-  font-size:10px;
-  letter-spacing:2px;
-  font-weight:normal;
-  opacity:.65;
-  margin-top:5px;
-}
-.menu-title {
-  font-size:11px;
-  opacity:.55;
-  padding:12px;
-  letter-spacing:1px;
-}
-.nav-btn {
-  background:transparent;
-  border:0;
-  color:#dce8e2;
-  text-align:left;
-  width:100%;
-  padding:14px 12px;
-  border-radius:10px;
-  margin-bottom:5px;
-  font-size:14px;
-  cursor:pointer;
-}
-.nav-btn:hover,.nav-btn.active { background:#ffffff1c;color:white; }
-.sidebar-footer {
-  margin-top:auto;
-  padding:15px 12px;
-  font-size:12px;
-  opacity:.7;
-}
-.main { flex:1; min-width:0; padding:35px; }
-.header {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:20px;
-  margin-bottom:30px;
-}
-.header h1 { margin:0;font-size:28px; }
-.subtitle { color:var(--gris);margin-top:8px;font-size:14px; }
-.admin-tag {
-  background:white;
-  padding:10px 16px;
-  border-radius:30px;
-  font-size:13px;
-  border:1px solid var(--borde);
-}
-.stats {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:18px;
-  margin-bottom:28px;
-}
-.stat {
-  background:white;
-  border:1px solid var(--borde);
-  border-radius:16px;
-  padding:22px;
-}
-.stat-label { color:var(--gris);font-size:13px; }
-.stat-value { font-size:30px;font-weight:bold;margin-top:12px; }
-.toolbar {
-  background:white;
-  border:1px solid var(--borde);
-  padding:20px;
-  border-radius:16px;
-  margin-bottom:22px;
-}
-.search {
-  width:100%;
-  padding:13px 15px;
-  border:1px solid var(--borde);
-  border-radius:10px;
-  font-size:14px;
-  outline:none;
-}
-.search:focus { border-color:var(--verde2); }
-.filters {
-  display:flex;
-  flex-wrap:wrap;
-  gap:8px;
-  margin-top:15px;
-}
-.filter {
-  padding:9px 14px;
-  border:1px solid var(--borde);
-  background:white;
-  border-radius:30px;
-  cursor:pointer;
-  font-size:13px;
-  color:var(--texto);
-}
-.filter.active {
-  background:var(--verde);
-  color:white;
-  border-color:var(--verde);
-}
-.section-heading {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  margin:24px 0 18px;
-}
-.section-heading h2 { font-size:18px;margin:0; }
-.order-count { font-size:13px;color:var(--gris); }
-.orders {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:20px;
-}
-.card {
-  background:white;
-  border:1px solid var(--borde);
-  border-radius:16px;
-  overflow:hidden;
-  transition:transform .15s;
-}
-.card:hover { transform:translateY(-2px); }
-.card-top {
-  display:flex;
-  gap:16px;
-  padding:20px;
-}
-.preview {
-  width:112px;
-  height:120px;
-  border-radius:12px;
-  background:#e9efec;
-  flex-shrink:0;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  color:#7a8c84;
-  font-size:12px;
-  text-align:center;
-  padding:10px;
-}
-.card-info { flex:1;min-width:0; }
-.order-code {
-  color:var(--gris);
-  font-size:12px;
-  margin-bottom:8px;
-}
-.card-info h3 { font-size:17px;margin:0 0 8px; }
-.desc {
-  font-size:13px;
-  color:var(--gris);
-  line-height:1.5;
-}
-.status {
-  display:inline-block;
-  padding:7px 10px;
-  border-radius:20px;
-  font-size:11px;
-  font-weight:bold;
-  margin-top:12px;
-}
-.pending { background:#fff1d9;color:#9a6717; }
-.finished { background:#dcefe5;color:#28734c; }
-.delivered { background:#e8e9ed;color:#606570; }
-.card-bottom {
-  border-top:1px solid var(--borde);
-  padding:14px 20px;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:10px;
-}
-.card-meta { font-size:12px;color:var(--gris); }
-.view-btn {
-  border:0;
-  background:var(--verde);
-  color:white;
-  padding:10px 15px;
-  border-radius:9px;
-  cursor:pointer;
-  font-size:13px;
-}
-.view-btn:hover { background:var(--verde2); }
-.empty {
-  grid-column:1/-1;
-  padding:45px;
-  text-align:center;
-  color:var(--gris);
-  background:white;
-  border:1px solid var(--borde);
-  border-radius:16px;
-}
-.modal-bg {
-  display:none;
-  position:fixed;
-  inset:0;
-  background:rgba(15,30,25,.65);
-  z-index:100;
-  padding:20px;
-  overflow:auto;
-}
-.modal-bg.open {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-}
-.modal {
-  background:white;
-  width:100%;
-  max-width:650px;
-  border-radius:18px;
-  padding:28px;
-  margin:auto;
-}
-.modal-header {
-  display:flex;
-  justify-content:space-between;
-  gap:15px;
-  align-items:center;
-  margin-bottom:20px;
-}
-.modal-header h2 { margin:0;font-size:22px; }
-.close {
-  border:0;
-  background:#eef1ef;
-  width:36px;
-  height:36px;
-  border-radius:50%;
-  cursor:pointer;
-  font-size:20px;
-}
-.modal-row {
-  padding:15px 0;
-  border-bottom:1px solid var(--borde);
-}
-.modal-label { font-size:12px;color:var(--gris);margin-bottom:7px; }
-.modal-value { font-size:15px;line-height:1.5; }
-.modal-note {
-  margin-top:20px;
-  padding:15px;
-  background:#f4f6f5;
-  border-radius:12px;
-  font-size:13px;
-  color:var(--gris);
-  line-height:1.6;
-}
-@media(max-width:1050px) {
-  .orders { grid-template-columns:1fr; }
-}
-@media(max-width:700px) {
-  .app { flex-direction:column; }
-  .sidebar { width:100%;padding:16px; }
-  .logo { padding:5px 10px 15px;font-size:25px; }
-  .menu-title,.sidebar-footer { display:none; }
-  .nav-btn { display:inline-block;width:auto;padding:10px 13px;margin:4px 3px; }
-  .main { padding:20px 15px; }
-  .header { align-items:flex-start;flex-direction:column; }
-  .stats { grid-template-columns:1fr;gap:10px; }
-  .stat { padding:16px; }
-  .stat-value { font-size:24px; }
-  .card-top { padding:15px; }
-  .preview { width:90px;height:105px; }
-  .card-bottom { padding:12px 15px; }
-  .modal { padding:20px; }
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+button,input{font-family:inherit}
+.app{display:flex;min-height:100vh}
+.sidebar{width:250px;background:var(--green);color:white;padding:25px 18px;display:flex;flex-direction:column;flex-shrink:0}
+.logo{font-size:30px;font-weight:800;letter-spacing:4px;padding:10px 12px 30px}
+.logo small{display:block;font-size:10px;letter-spacing:2px;font-weight:normal;opacity:.65;margin-top:5px}
+.menu-title{font-size:11px;opacity:.55;padding:12px;letter-spacing:1px}
+.nav-btn{background:transparent;border:0;color:#dce8e2;text-align:left;width:100%;padding:14px 12px;border-radius:10px;margin-bottom:5px;font-size:14px;cursor:pointer}
+.nav-btn:hover,.nav-btn.active{background:#ffffff1c;color:white}
+.sidebar-footer{margin-top:auto;padding:15px 12px;font-size:12px;opacity:.7}
+.main{flex:1;min-width:0;padding:32px}
+.header{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:28px}
+.header h1{margin:0;font-size:27px}
+.subtitle{color:var(--gray);margin-top:8px;font-size:14px}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.admin-tag{background:white;padding:10px 15px;border-radius:30px;font-size:13px;border:1px solid var(--border)}
+.logout{border:0;background:var(--green);color:white;padding:10px 15px;border-radius:9px;cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-bottom:25px}
+.stat{background:white;border:1px solid var(--border);border-radius:16px;padding:22px}
+.stat-label{color:var(--gray);font-size:13px}
+.stat-value{font-size:30px;font-weight:bold;margin-top:12px}
+.toolbar{background:white;border:1px solid var(--border);padding:20px;border-radius:16px;margin-bottom:20px}
+.search{width:100%;padding:13px 15px;border:1px solid var(--border);border-radius:10px;font-size:14px;outline:none}
+.search:focus{border-color:var(--green2)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.filter{padding:9px 14px;border:1px solid var(--border);background:white;border-radius:30px;cursor:pointer;font-size:13px}
+.filter.active{background:var(--green);color:white;border-color:var(--green)}
+.section-heading{display:flex;justify-content:space-between;align-items:center;margin:22px 0 16px}
+.section-heading h2{font-size:18px;margin:0}
+.order-count{font-size:13px;color:var(--gray)}
+.orders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.card{background:white;border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.card-top{display:flex;gap:16px;padding:20px}
+.preview{width:105px;height:115px;border-radius:12px;background:#e9efec;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#7a8c84;font-size:12px;text-align:center;padding:10px}
+.card-info{flex:1;min-width:0}
+.order-code{color:var(--gray);font-size:12px;margin-bottom:8px}
+.card-info h3{font-size:17px;margin:0 0 8px;overflow-wrap:anywhere}
+.desc{font-size:13px;color:var(--gray);line-height:1.5}
+.status{display:inline-block;padding:7px 10px;border-radius:20px;font-size:11px;font-weight:bold;margin-top:12px}
+.pending{background:#fff1d9;color:#9a6717}
+.delivered{background:#e8e9ed;color:#606570}
+.card-bottom{border-top:1px solid var(--border);padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.card-meta{font-size:12px;color:var(--gray)}
+.view-btn{border:0;background:var(--green);color:white;padding:10px 15px;border-radius:9px;cursor:pointer;font-size:13px}
+.view-btn:hover{background:var(--green2)}
+.empty{grid-column:1/-1;padding:40px;text-align:center;color:var(--gray);background:white;border:1px solid var(--border);border-radius:16px}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(15,30,25,.65);z-index:100;padding:20px;overflow:auto}
+.modal-bg.open{display:flex;align-items:center;justify-content:center}
+.modal{background:white;width:100%;max-width:650px;border-radius:18px;padding:27px;margin:auto}
+.modal-header{display:flex;justify-content:space-between;gap:15px;align-items:center;margin-bottom:20px}
+.modal-header h2{margin:0;font-size:22px}
+.close{border:0;background:#eef1ef;width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:20px}
+.modal-row{padding:15px 0;border-bottom:1px solid var(--border)}
+.modal-label{font-size:12px;color:var(--gray);margin-bottom:7px}
+.modal-value{font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.action-area{margin-top:24px}
+.deliver-btn{width:100%;border:0;background:#216b43;color:white;padding:15px;border-radius:10px;font-size:14px;font-weight:bold;cursor:pointer}
+.deliver-btn:hover{background:#185636}
+.deliver-btn:disabled{opacity:.6;cursor:wait}
+.note{margin-top:18px;padding:14px;background:#f4f6f5;border-radius:12px;font-size:12px;color:var(--gray);line-height:1.6}
+.login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{background:white;border:1px solid var(--border);border-radius:20px;padding:35px;width:100%;max-width:420px;box-shadow:0 10px 40px #00000008}
+.login-logo{text-align:center;font-size:34px;font-weight:800;letter-spacing:5px;color:var(--green)}
+.login-sub{text-align:center;color:var(--gray);font-size:13px;margin:8px 0 30px}
+.login-card label{display:block;font-size:13px;margin:15px 0 7px}
+.login-card input{width:100%;padding:13px;border:1px solid var(--border);border-radius:10px;font-size:14px}
+.login-btn{width:100%;padding:14px;background:var(--green);color:white;border:0;border-radius:10px;margin-top:22px;font-weight:bold;cursor:pointer}
+.message{font-size:13px;margin-top:15px;line-height:1.5;color:#b13d3d}
+.loading{text-align:center;color:var(--gray);padding:30px}
+.hidden{display:none!important}
+@media(max-width:1050px){.orders{grid-template-columns:1fr}}
+@media(max-width:700px){
+ .app{flex-direction:column}
+ .sidebar{width:100%;padding:15px}
+ .logo{padding:5px 10px 15px;font-size:25px}
+ .menu-title,.sidebar-footer{display:none}
+ .nav-btn{display:inline-block;width:auto;padding:10px 12px;margin:4px 2px}
+ .main{padding:20px 14px}
+ .header{align-items:flex-start;flex-direction:column}
+ .header-right{width:100%}
+ .stats{grid-template-columns:1fr;gap:10px}
+ .stat{padding:16px}
+ .stat-value{font-size:24px}
+ .card-top{padding:15px}
+ .preview{width:90px;height:100px}
+ .card-bottom{padding:12px 15px}
+ .modal{padding:20px}
 }
 </style>
 </head>
 <body>
 
-<div class="app">
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <div class="login-logo">LEYAL</div>
+    <div class="login-sub">GESTIÓN DE PRODUCCIÓN</div>
+    <form id="loginForm">
+      <label for="email">Correo del administrador</label>
+      <input id="email" type="email" autocomplete="username" required placeholder="Correo electrónico">
+      <label for="password">Contraseña</label>
+      <input id="password" type="password" autocomplete="current-password" required placeholder="Contraseña">
+      <button class="login-btn" id="loginBtn" type="submit">INICIAR SESIÓN</button>
+      <div id="loginMessage" class="message"></div>
+    </form>
+  </div>
+</div>
+
+<div id="appScreen" class="app hidden">
   <aside class="sidebar">
     <div class="logo">LEYAL<small>GESTIÓN DE PRODUCCIÓN</small></div>
-
     <div class="menu-title">MENÚ PRINCIPAL</div>
     <button class="nav-btn active" data-filter="Todos">▦ &nbsp; Todos los pedidos</button>
     <button class="nav-btn" data-filter="Pendiente">◷ &nbsp; Pendientes</button>
-    <button class="nav-btn" data-filter="Confección terminada">✓ &nbsp; Confección terminada</button>
     <button class="nav-btn" data-filter="Entregado">▣ &nbsp; Entregados</button>
-
-    <div class="sidebar-footer">Sistema de gestión de pedidos</div>
+    <div class="sidebar-footer">Administración de pedidos</div>
   </aside>
 
   <main class="main">
@@ -325,32 +135,23 @@ body {
         <h1>Panel de producción</h1>
         <div class="subtitle">Control y seguimiento de pedidos del taller</div>
       </div>
-      <div class="admin-tag">◉ &nbsp; Panel de consulta</div>
+      <div class="header-right">
+        <div class="admin-tag">◉ &nbsp; Administrador</div>
+        <button class="logout" id="logoutBtn">Cerrar sesión</button>
+      </div>
     </header>
 
     <section class="stats">
-      <div class="stat">
-        <div class="stat-label">Pedidos activos</div>
-        <div class="stat-value" id="activeCount">0</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Pendientes</div>
-        <div class="stat-value" id="pendingCount">0</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Entregados</div>
-        <div class="stat-value" id="deliveredCount">0</div>
-      </div>
+      <div class="stat"><div class="stat-label">Pedidos activos</div><div class="stat-value" id="activeCount">0</div></div>
+      <div class="stat"><div class="stat-label">Pendientes</div><div class="stat-value" id="pendingCount">0</div></div>
+      <div class="stat"><div class="stat-label">Entregados</div><div class="stat-value" id="deliveredCount">0</div></div>
     </section>
 
     <section class="toolbar">
-      <input class="search" id="search" type="search"
-        placeholder="Buscar por cliente, pedido o descripción...">
-
+      <input class="search" id="search" type="search" placeholder="Buscar por cliente, pedido o descripción...">
       <div class="filters">
         <button class="filter active" data-filter="Todos">Todos</button>
         <button class="filter" data-filter="Pendiente">Pendientes</button>
-        <button class="filter" data-filter="Confección terminada">Confección terminada</button>
         <button class="filter" data-filter="Entregado">Entregados</button>
       </div>
     </section>
@@ -359,8 +160,7 @@ body {
       <h2>Pedidos registrados</h2>
       <span class="order-count" id="orderCount"></span>
     </section>
-
-    <section class="orders" id="orders"></section>
+    <section class="orders" id="orders"><div class="loading">Cargando pedidos...</div></section>
   </main>
 </div>
 
@@ -371,184 +171,262 @@ body {
       <button class="close" id="closeModal" aria-label="Cerrar">×</button>
     </div>
     <div id="modalContent"></div>
-    <div class="modal-note">
-      <strong>LEYAL:</strong> Esta información es una muestra de demostración.
-      En la siguiente etapa conectaremos los pedidos reales y sus imágenes.
-    </div>
+    <div id="actionArea" class="action-area"></div>
+    <div class="note">LEYAL · Los cambios de estado se registrarán en la base de datos.</div>
   </div>
 </div>
 
 <script>
-const pedidos = [
-  {
-    id:"LY-001",
-    cliente:"Cliente de ejemplo 1",
-    descripcion:"Uniformes deportivos - diseño azul y blanco",
-    prendas:24,
-    estado:"Pendiente",
-    detalle:"Pedido de demostración. Aquí se mostrarán los detalles, tallas, nombres y números."
-  },
-  {
-    id:"LY-002",
-    cliente:"Cliente de ejemplo 2",
-    descripcion:"Polos deportivos - diseño negro y rojo",
-    prendas:36,
-    estado:"Pendiente",
-    detalle:"Pedido de demostración. Aquí se mostrarán las indicaciones de confección."
-  },
-  {
-    id:"LY-003",
-    cliente:"Cliente de ejemplo 3",
-    descripcion:"Uniformes de campeonato",
-    prendas:18,
-    estado:"Confección terminada",
-    detalle:"Pedido de demostración. Aquí se mostrarán las observaciones de producción."
-  },
-  {
-    id:"LY-004",
-    cliente:"Cliente de ejemplo 4",
-    descripcion:"Polos de entrenamiento",
-    prendas:30,
-    estado:"Entregado",
-    detalle:"Pedido de demostración archivado."
-  }
-];
+/* ===== CONFIGURACIÓN LEYAL ===== */
+const SUPABASE_URL = "https://zqmkhnrtbcscnmbgmrnb.supabase.co";
+const SUPABASE_KEY = "sb_publishable_k-YTfkOkTOKz3CpgHAan4w_51-FaL3K";
+const ADMIN_UID = "afb489e5-2684-402d-8063-fe61613bcb54";
+/* =============================== */
 
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let pedidos = [];
 let filtroActual = "Todos";
+let pedidoAbierto = null;
 
+const loginScreen = document.getElementById("loginScreen");
+const appScreen = document.getElementById("appScreen");
 const ordersEl = document.getElementById("orders");
 const searchEl = document.getElementById("search");
+const modalBg = document.getElementById("modalBg");
 
-function actualizarEstadisticas() {
-  document.getElementById("activeCount").textContent =
-    pedidos.filter(p => p.estado !== "Entregado").length;
-
-  document.getElementById("pendingCount").textContent =
-    pedidos.filter(p => p.estado === "Pendiente").length;
-
-  document.getElementById("deliveredCount").textContent =
-    pedidos.filter(p => p.estado === "Entregado").length;
+function esAdministrador(user){
+  return !!user && user.id === ADMIN_UID;
 }
 
-function estadoClase(estado) {
-  if (estado === "Entregado") return "delivered";
-  if (estado === "Confección terminada") return "finished";
-  return "pending";
+function mostrarLogin(mensaje=""){
+  loginScreen.classList.remove("hidden");
+  appScreen.classList.add("hidden");
+  document.getElementById("loginMessage").textContent=mensaje;
 }
 
-function mostrarPedidos() {
-  const busqueda = searchEl.value.toLowerCase().trim();
+function mostrarApp(){
+  loginScreen.classList.add("hidden");
+  appScreen.classList.remove("hidden");
+}
 
-  const filtrados = pedidos.filter(p => {
-    const coincideEstado = filtroActual === "Todos" || p.estado === filtroActual;
-    const texto = (p.id + " " + p.cliente + " " + p.descripcion).toLowerCase();
-    return coincideEstado && texto.includes(busqueda);
-  });
+async function cargarPedidos(){
+  ordersEl.innerHTML='<div class="loading">Consultando pedidos...</div>';
 
-  document.getElementById("orderCount").textContent =
-    filtrados.length + " pedidos";
+  const {data:lista,error}=await sb
+    .from("pedidos")
+    .select("*")
+    .order("created_at",{ascending:false});
 
-  if (filtrados.length === 0) {
-    ordersEl.innerHTML = '<div class="empty">No se encontraron pedidos.</div>';
+  if(error){
+    ordersEl.innerHTML='<div class="empty">No se pudieron cargar los pedidos. Revisa la conexión y los permisos de Supabase.</div>';
+    console.error(error);
     return;
   }
 
-  ordersEl.innerHTML = filtrados.map(p => `
+  const {data:prendas,error:errPrendas}=await sb
+    .from("prendas")
+    .select("pedido");
+
+  if(errPrendas) console.error(errPrendas);
+
+  pedidos=(lista||[]).map(p=>{
+    const cantidad=(prendas||[]).filter(x=>String(x.pedido)===String(p.id)).length;
+    return {...p,cantidadPrendas:cantidad};
+  });
+
+  actualizarEstadisticas();
+  mostrarPedidos();
+}
+
+function actualizarEstadisticas(){
+  document.getElementById("activeCount").textContent=
+    pedidos.filter(p=>p.estado!=="Entregado").length;
+
+  document.getElementById("pendingCount").textContent=
+    pedidos.filter(p=>p.estado!=="Entregado").length;
+
+  document.getElementById("deliveredCount").textContent=
+    pedidos.filter(p=>p.estado==="Entregado").length;
+}
+
+function estadoClase(estado){
+  return estado==="Entregado"?"delivered":"pending";
+}
+
+function mostrarPedidos(){
+  const busqueda=searchEl.value.toLowerCase().trim();
+
+  const filtrados=pedidos.filter(p=>{
+    const coincideEstado=filtroActual==="Todos"||p.estado===filtroActual;
+    const texto=(String(p.id)+" "+(p.cliente||"")+" "+(p.descripcion||"")).toLowerCase();
+    return coincideEstado&&texto.includes(busqueda);
+  });
+
+  document.getElementById("orderCount").textContent=filtrados.length+" pedidos";
+
+  if(filtrados.length===0){
+    ordersEl.innerHTML='<div class="empty">No se encontraron pedidos.</div>';
+    return;
+  }
+
+  ordersEl.innerHTML=filtrados.map(p=>`
     <article class="card">
       <div class="card-top">
         <div class="preview">Vista previa<br>del diseño</div>
         <div class="card-info">
-          <div class="order-code">${p.id}</div>
-          <h3>${p.cliente}</h3>
-          <div class="desc">${p.descripcion}</div>
-          <span class="status ${estadoClase(p.estado)}">${p.estado}</span>
+          <div class="order-code">Pedido #${p.id}</div>
+          <h3>${escapar(p.cliente||"Sin cliente")}</h3>
+          <div class="desc">${escapar(p.descripcion||"Sin descripción")}</div>
+          <span class="status ${estadoClase(p.estado)}">${escapar(p.estado||"Pendiente")}</span>
         </div>
       </div>
       <div class="card-bottom">
-        <span class="card-meta">${p.prendas} prendas</span>
+        <span class="card-meta">${p.cantidadPrendas} prendas registradas</span>
         <button class="view-btn" data-id="${p.id}">Ver pedido →</button>
       </div>
     </article>
   `).join("");
 
-  ordersEl.querySelectorAll(".view-btn").forEach(btn => {
-    btn.addEventListener("click", () => abrirDetalle(btn.dataset.id));
+  ordersEl.querySelectorAll(".view-btn").forEach(btn=>{
+    btn.addEventListener("click",()=>abrirDetalle(btn.dataset.id));
   });
 }
 
-function abrirDetalle(id) {
-  const pedido = pedidos.find(p => p.id === id);
-  if (!pedido) return;
+function escapar(valor){
+  return String(valor).replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
 
-  document.getElementById("modalTitle").textContent = pedido.id;
-  document.getElementById("modalContent").innerHTML = `
-    <div class="modal-row">
-      <div class="modal-label">Cliente</div>
-      <div class="modal-value">${pedido.cliente}</div>
-    </div>
-    <div class="modal-row">
-      <div class="modal-label">Descripción</div>
-      <div class="modal-value">${pedido.descripcion}</div>
-    </div>
-    <div class="modal-row">
-      <div class="modal-label">Cantidad de prendas</div>
-      <div class="modal-value">${pedido.prendas}</div>
-    </div>
-    <div class="modal-row">
-      <div class="modal-label">Estado</div>
-      <div class="modal-value">${pedido.estado}</div>
-    </div>
-    <div class="modal-row">
-      <div class="modal-label">Observaciones</div>
-      <div class="modal-value">${pedido.detalle}</div>
-    </div>
+async function abrirDetalle(id){
+  pedidoAbierto=pedidos.find(p=>String(p.id)===String(id));
+  if(!pedidoAbierto)return;
+
+  document.getElementById("modalTitle").textContent="Pedido #"+pedidoAbierto.id;
+  document.getElementById("modalContent").innerHTML=`
+    <div class="modal-row"><div class="modal-label">Cliente</div><div class="modal-value">${escapar(pedidoAbierto.cliente||"Sin cliente")}</div></div>
+    <div class="modal-row"><div class="modal-label">Descripción</div><div class="modal-value">${escapar(pedidoAbierto.descripcion||"Sin descripción")}</div></div>
+    <div class="modal-row"><div class="modal-label">Prendas registradas</div><div class="modal-value">${pedidoAbierto.cantidadPrendas}</div></div>
+    <div class="modal-row"><div class="modal-label">Estado</div><div class="modal-value">${escapar(pedidoAbierto.estado||"Pendiente")}</div></div>
+    <div class="modal-row"><div class="modal-label">Fecha de registro</div><div class="modal-value">${pedidoAbierto.created_at?new Date(pedidoAbierto.created_at).toLocaleString("es-PE"):"No disponible"}</div></div>
   `;
 
-  document.getElementById("modalBg").classList.add("open");
+  const actionArea=document.getElementById("actionArea");
+  actionArea.innerHTML="";
+
+  if(pedidoAbierto.estado!=="Entregado"){
+    const btn=document.createElement("button");
+    btn.className="deliver-btn";
+    btn.textContent="✓  MARCAR COMO ENTREGADO";
+    btn.addEventListener("click",()=>marcarEntregado(pedidoAbierto.id));
+    actionArea.appendChild(btn);
+  }else{
+    actionArea.innerHTML='<div class="status delivered">✓ Pedido entregado</div>';
+  }
+
+  modalBg.classList.add("open");
 }
 
-function cambiarFiltro(filtro) {
-  filtroActual = filtro;
+async function marcarEntregado(id){
+  const user=(await sb.auth.getUser()).data.user;
 
-  document.querySelectorAll(".filter").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.filter === filtro);
-  });
+  if(!esAdministrador(user)){
+    alert("No tienes permiso para marcar pedidos como entregados.");
+    return;
+  }
 
-  document.querySelectorAll(".nav-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.filter === filtro);
-  });
+  const pedido=pedidos.find(p=>String(p.id)===String(id));
+  if(!pedido||pedido.estado==="Entregado")return;
 
+  const confirmar=confirm("¿Confirmas que este pedido ya fue entregado al cliente?");
+  if(!confirmar)return;
+
+  const btn=document.querySelector(".deliver-btn");
+  if(btn){btn.disabled=true;btn.textContent="Actualizando...";}
+
+  const {error}=await sb.from("pedidos").update({estado:"Entregado"}).eq("id",id);
+
+  if(error){
+    alert("No se pudo actualizar el pedido. Verifica las políticas de Supabase.");
+    console.error(error);
+    if(btn){btn.disabled=false;btn.textContent="✓  MARCAR COMO ENTREGADO";}
+    return;
+  }
+
+  pedido.estado="Entregado";
+  modalBg.classList.remove("open");
+  actualizarEstadisticas();
+  mostrarPedidos();
+  alert("El pedido ha sido marcado como entregado.");
+}
+
+function cambiarFiltro(filtro){
+  filtroActual=filtro;
+  document.querySelectorAll(".filter").forEach(b=>b.classList.toggle("active",b.dataset.filter===filtro));
+  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.filter===filtro));
   mostrarPedidos();
 }
 
-document.querySelectorAll(".filter").forEach(btn => {
-  btn.addEventListener("click", () => cambiarFiltro(btn.dataset.filter));
-});
+document.querySelectorAll(".filter").forEach(b=>b.addEventListener("click",()=>cambiarFiltro(b.dataset.filter)));
+document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>cambiarFiltro(b.dataset.filter)));
+searchEl.addEventListener("input",mostrarPedidos);
 
-document.querySelectorAll(".nav-btn").forEach(btn => {
-  btn.addEventListener("click", () => cambiarFiltro(btn.dataset.filter));
-});
+document.getElementById("closeModal").addEventListener("click",()=>modalBg.classList.remove("open"));
+modalBg.addEventListener("click",e=>{if(e.target===modalBg)modalBg.classList.remove("open");});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")modalBg.classList.remove("open");});
 
-searchEl.addEventListener("input", mostrarPedidos);
+document.getElementById("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const email=document.getElementById("email").value.trim();
+  const password=document.getElementById("password").value;
+  const btn=document.getElementById("loginBtn");
+  const msg=document.getElementById("loginMessage");
 
-document.getElementById("closeModal").addEventListener("click", () => {
-  document.getElementById("modalBg").classList.remove("open");
-});
+  btn.disabled=true;
+  btn.textContent="INGRESANDO...";
+  msg.textContent="";
 
-document.getElementById("modalBg").addEventListener("click", e => {
-  if (e.target.id === "modalBg") {
-    document.getElementById("modalBg").classList.remove("open");
+  const {data,error}=await sb.auth.signInWithPassword({email,password});
+
+  btn.disabled=false;
+  btn.textContent="INICIAR SESIÓN";
+
+  if(error){
+    msg.textContent="No se pudo iniciar sesión. Verifica el correo y la contraseña.";
+    return;
   }
-});
 
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") {
-    document.getElementById("modalBg").classList.remove("open");
+  if(!esAdministrador(data.user)){
+    await sb.auth.signOut();
+    msg.textContent="Este usuario no tiene autorización de administrador.";
+    return;
   }
+
+  mostrarApp();
+  await cargarPedidos();
 });
 
-actualizarEstadisticas();
-mostrarPedidos();
+document.getElementById("logoutBtn").addEventListener("click",async()=>{
+  await sb.auth.signOut();
+  pedidos=[];
+  modalBg.classList.remove("open");
+  mostrarLogin();
+});
+
+async function iniciar(){
+  const {data:{session}}=await sb.auth.getSession();
+
+  if(session&&esAdministrador(session.user)){
+    mostrarApp();
+    await cargarPedidos();
+  }else{
+    if(session)await sb.auth.signOut();
+    mostrarLogin();
+  }
+}
+
+iniciar();
 </script>
 </body>
 </html>
