@@ -98,6 +98,21 @@ button,input{font-family:inherit}
 .login-card input{width:100%;padding:13px;border:1px solid var(--border);border-radius:10px;font-size:14px}
 .login-btn{width:100%;padding:14px;background:var(--green);color:white;border:0;border-radius:10px;margin-top:22px;font-weight:bold;cursor:pointer}
 .message{font-size:13px;margin-top:15px;line-height:1.5;color:#b13d3d}
+.user-panel{background:#fff;border:1px solid var(--border);border-radius:16px;padding:22px;margin:18px 0}
+.user-panel h2{margin:0 0 14px;font-size:19px}
+.user-form{display:grid;grid-template-columns:1.3fr 1.3fr 1fr auto;gap:10px;align-items:end}
+.user-form input,.user-form select,.user-table select,.user-table input{padding:10px;border:1px solid var(--border);border-radius:8px;min-width:0;width:100%;font:inherit}
+.user-form label{display:block;font-size:11px;font-weight:bold;margin-bottom:6px}
+.user-primary{border:0;background:var(--green);color:#fff;border-radius:8px;padding:11px 14px;cursor:pointer;font-weight:bold}
+.user-table-wrap{overflow-x:auto;margin-top:18px}
+.user-table{width:100%;border-collapse:collapse;min-width:650px}
+.user-table th,.user-table td{padding:10px;border-bottom:1px solid var(--border);text-align:left;font-size:12px}
+.user-table th{background:#f3f6f4}
+.user-actions{display:flex;gap:6px;flex-wrap:wrap}
+.user-actions button{border:0;border-radius:7px;padding:8px 10px;cursor:pointer}
+.user-muted{color:var(--gray);font-size:12px}
+@media(max-width:800px){.user-form{grid-template-columns:1fr 1fr}.user-form button{grid-column:1/-1}}
+@media(max-width:520px){.user-form{grid-template-columns:1fr}}
 .loading{text-align:center;color:var(--gray);padding:30px}
 .hidden{display:none!important}
 @media(max-width:1050px){.orders{grid-template-columns:1fr}}
@@ -167,7 +182,7 @@ button,input{font-family:inherit}
     <div class="login-logo">LEYAL</div>
     <div class="login-sub">GESTIÓN DE PRODUCCIÓN</div>
     <form id="loginForm">
-      <label for="email">Correo del administrador</label>
+      <label for="email">Correo electrónico</label>
       <input id="email" type="email" autocomplete="username" required placeholder="Correo electrónico">
       <label for="password">Contraseña</label>
       <input id="password" type="password" autocomplete="current-password" required placeholder="Contraseña">
@@ -194,6 +209,7 @@ button,input{font-family:inherit}
       </div>
       <div class="header-right">
         <button class="new-order-btn" id="newOrderBtn">＋ NUEVO PEDIDO</button>
+        <button class="new-order-btn hidden" id="usersBtn" style="background:#21594d">USUARIOS</button>
         <div class="admin-tag">◉ &nbsp; Administrador</div>
         <button class="logout" id="logoutBtn">Cerrar sesión</button>
       </div>
@@ -219,6 +235,28 @@ button,input{font-family:inherit}
     </section>
     <section class="orders" id="orders"><div class="loading">Cargando pedidos...</div></section>
   </main>
+</div>
+
+
+<div class="modal-bg" id="usersBg">
+  <div class="modal" style="max-width:1050px">
+    <div class="modal-header"><h2>Administración de usuarios</h2><button class="close" id="closeUsers">×</button></div>
+    <p class="user-muted">Crea cuentas para propietarios y costureros. Solo el administrador puede gestionar estos accesos.</p>
+    <div class="user-panel">
+      <h2>Crear nuevo usuario</h2>
+      <div class="user-form">
+        <div><label for="userEmail">CORREO</label><input id="userEmail" type="email" placeholder="correo@ejemplo.com"></div>
+        <div><label for="userPassword">CONTRASEÑA INICIAL</label><input id="userPassword" type="password" minlength="6" placeholder="Mínimo 6 caracteres"></div>
+        <div><label for="userRole">ROL</label><select id="userRole"><option value="costurero">Costurero</option><option value="propietario">Propietario</option></select></div>
+        <button class="user-primary" id="createUserBtn">CREAR CUENTA</button>
+      </div>
+      <div id="userMessage" class="message"></div>
+    </div>
+    <div class="user-panel">
+      <h2>Cuentas registradas</h2>
+      <div id="usersList" class="user-muted">Cargando usuarios...</div>
+    </div>
+  </div>
 </div>
 
 <div class="modal-bg" id="modalBg">
@@ -261,6 +299,14 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let pedidos = [];
 let filtroActual = "Pendiente";
 let pedidoAbierto = null;
+let usuarioActual = null;
+let rolActual = null;
+const esAdmin = () => rolActual === "administrador";
+const esPropietario = () => rolActual === "propietario";
+const puedeEntregar = () => esAdmin() || esPropietario();
+const puedeImprimir = () => esAdmin() || esPropietario();
+const puedeRegistrar = () => esAdmin();
+const puedeGestionarUsuarios = () => esAdmin();
 
 const loginScreen = document.getElementById("loginScreen");
 const appScreen = document.getElementById("appScreen");
@@ -268,8 +314,18 @@ const ordersEl = document.getElementById("orders");
 const searchEl = document.getElementById("search");
 const modalBg = document.getElementById("modalBg");
 
-function esAdministrador(user){
-  return !!user && user.id === ADMIN_UID;
+async function obtenerRol(user){
+  if(!user) return null;
+  if(user.id === ADMIN_UID) return "administrador";
+  const {data,error}=await sb.from("roles_usuarios").select("rol").eq("user_id",user.id).maybeSingle();
+  if(error){console.error("No se pudo consultar el rol:",error);return null;}
+  return data?.rol || null;
+}
+
+function actualizarInterfazPorRol(){
+  document.getElementById("newOrderBtn").classList.toggle("hidden",!puedeRegistrar());
+  document.getElementById("usersBtn").classList.toggle("hidden",!puedeGestionarUsuarios());
+  document.querySelector(".admin-tag").textContent="◉  "+(rolActual||"USUARIO").toUpperCase();
 }
 
 function mostrarLogin(mensaje=""){
@@ -393,41 +449,67 @@ async function abrirDetalle(id){
   cargarPrendasDetalle(pedidoAbierto.id);
   const actionArea=document.getElementById("actionArea");
   actionArea.innerHTML="";
-  const printBtn=document.createElement("button");
-  printBtn.className="deliver-btn print-order-btn";
-  printBtn.style.cssText="width:100%;background:#153c35;margin-bottom:12px";
-  printBtn.textContent="▣  IMPRIMIR FICHA DE PRODUCCIÓN";
-  printBtn.addEventListener("click",()=>imprimirPedido(pedidoAbierto.id));
-  actionArea.appendChild(printBtn);
+  if(puedeImprimir()){
+    const printBtn=document.createElement("button");
+    printBtn.className="deliver-btn print-order-btn";
+    printBtn.style.cssText="width:100%;background:#153c35;margin-bottom:12px";
+    printBtn.textContent="▣  IMPRIMIR FICHA DE PRODUCCIÓN";
+    printBtn.addEventListener("click",()=>imprimirPedido(pedidoAbierto.id));
+    actionArea.appendChild(printBtn);
+  }
 
-  if(pedidoAbierto.estado!=="Entregado"){
+  if(puedeEntregar() && pedidoAbierto.estado!=="Entregado"){
     const btn=document.createElement("button");
     btn.className="deliver-btn";
     btn.textContent="✓  MARCAR COMO ENTREGADO";
     btn.addEventListener("click",()=>marcarEntregado(pedidoAbierto.id));
     actionArea.appendChild(btn);
-  }else{
+  }else if(pedidoAbierto.estado==="Entregado"){
     const status=document.createElement("div");
     status.className="status delivered";
     status.textContent="✓ Pedido entregado";
     actionArea.appendChild(status);
   }
 
-  const deleteBtn=document.createElement("button");
-  deleteBtn.className="deliver-btn";
-  deleteBtn.style.cssText="width:100%;background:#b42318;margin-top:12px";
-  deleteBtn.textContent="🗑  ELIMINAR PEDIDO DEFINITIVAMENTE";
-  deleteBtn.addEventListener("click",()=>eliminarPedido(pedidoAbierto.id));
-  actionArea.appendChild(deleteBtn);
+  if(esAdmin()){
+    const deleteBtn=document.createElement("button");
+    deleteBtn.className="deliver-btn";
+    deleteBtn.style.cssText="width:100%;background:#b42318;margin-top:12px";
+    deleteBtn.textContent="🗑  ELIMINAR PEDIDO DEFINITIVAMENTE";
+    deleteBtn.addEventListener("click",()=>eliminarPedido(pedidoAbierto.id));
+    actionArea.appendChild(deleteBtn);
+  }
 
   modalBg.classList.add("open");
 }
 
+
+function compararPrendas(a,b){
+  const ordenLetras=["XS","S","M","L","XL","XXL","XXXL","XXXXL"];
+  const tallaRank = v => {
+    const t=String(v||"").trim().toUpperCase();
+    if(/^\\d+(?:\\.\\d+)?$/.test(t)) return [0,Number(t),""];
+    const i=ordenLetras.indexOf(t);
+    if(i>=0) return [1,i,""];
+    return [2,0,t];
+  };
+  const A=tallaRank(a.talla),B=tallaRank(b.talla);
+  if(A[0]!==B[0]) return A[0]-B[0];
+  if(A[1]!==B[1]) return A[1]-B[1];
+  const custom=A[2].localeCompare(B[2],"es",{numeric:true,sensitivity:"base"});
+  if(custom!==0)return custom;
+  const na=String(a.numero||"").trim(),nb=String(b.numero||"").trim();
+  const numericA=na!==""&&Number.isFinite(Number(na)),numericB=nb!==""&&Number.isFinite(Number(nb));
+  if(numericA&&numericB)return Number(na)-Number(nb);
+  return na.localeCompare(nb,"es",{numeric:true,sensitivity:"base"});
+}
+
 async function cargarPrendasDetalle(id){
   const area=document.getElementById("garmentsDetailArea");if(!area)return;
-  const {data,error}=await sb.from("prendas").select("nombre,talla,numero,corte").eq("pedido",id).order("id",{ascending:true});
+  const {data,error}=await sb.from("prendas").select("nombre,talla,numero,corte").eq("pedido",id);
   if(error){console.error(error);area.textContent="No se pudieron cargar las prendas.";return;}
   if(!data||!data.length){area.textContent="Este pedido no tiene prendas registradas.";return;}
+  data.sort(compararPrendas);
   area.innerHTML=`<div class="garment-table-wrap"><table class="garment-detail-table"><thead><tr><th>N.º</th><th>Nombre</th><th>Talla</th><th>Número</th><th>Corte</th></tr></thead><tbody>${data.map((x,i)=>`<tr><td>${i+1}</td><td>${escapar(x.nombre||"")}</td><td>${escapar(x.talla||"")}</td><td>${escapar(x.numero||"")}</td><td>${escapar(x.corte||"")}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
@@ -435,9 +517,10 @@ async function imprimirPedido(id){
   const pedido=pedidos.find(p=>String(p.id)===String(id));if(!pedido)return;
   const win=window.open("","_blank");if(!win){alert("Permite las ventanas emergentes para imprimir la ficha.");return;}
   win.document.write("<p style='font-family:Arial'>Preparando ficha de producción...</p>");
-  const {data:prendas,error:pe}=await sb.from("prendas").select("nombre,talla,numero,corte").eq("pedido",id).order("id",{ascending:true});
+  const {data:prendas,error:pe}=await sb.from("prendas").select("nombre,talla,numero,corte").eq("pedido",id);
   const {data:imagenes,error:ie}=await sb.from("imagenes_pedido").select("ruta,etiqueta").eq("pedido",id);
   if(pe||ie){win.close();alert("No se pudo reunir la información para imprimir.");console.error(pe||ie);return;}
+  (prendas||[]).sort(compararPrendas);
   const imgs=[];
   for(const im of (imagenes||[])){const {data,error}=await sb.storage.from("Fotos").createSignedUrl(im.ruta,3600);if(!error&&data?.signedUrl)imgs.push({url:data.signedUrl,label:im.etiqueta||"Diseño"});}
   const rows=(prendas||[]).map((x,i)=>`<tr><td>${i+1}</td><td>${escapar(x.nombre||"")}</td><td>${escapar(x.talla||"")}</td><td>${escapar(x.numero||"")}</td><td>${escapar(x.corte||"")}</td></tr>`).join("");
@@ -460,7 +543,7 @@ async function cargarImagenesDetalle(id){
 
 async function eliminarPedido(id){
   const user=(await sb.auth.getUser()).data.user;
-  if(!esAdministrador(user)){alert("No tienes permiso para eliminar pedidos.");return;}
+  if(!esAdmin()){alert("No tienes permiso para eliminar pedidos.");return;}
   const pedido=pedidos.find(p=>String(p.id)===String(id));
   if(!pedido)return;
   const confirmar=confirm("¿ELIMINAR DEFINITIVAMENTE EL PEDIDO #"+id+" DE " +(pedido.cliente||"ESTE CLIENTE")+"?\n\nSe eliminarán el pedido, sus prendas, los registros de imágenes y los archivos del bucket Fotos. Esta acción NO se puede deshacer.");
@@ -490,31 +573,22 @@ async function eliminarPedido(id){
 }
 
 async function marcarEntregado(id){
-  const user=(await sb.auth.getUser()).data.user;
-
-  if(!esAdministrador(user)){
+  if(!puedeEntregar()){
     alert("No tienes permiso para marcar pedidos como entregados.");
     return;
   }
-
   const pedido=pedidos.find(p=>String(p.id)===String(id));
   if(!pedido||pedido.estado==="Entregado")return;
-
-  const confirmar=confirm("¿Confirmas que este pedido ya fue entregado al cliente?");
-  if(!confirmar)return;
-
-  const btn=document.querySelector(".deliver-btn");
+  if(!confirm("¿Confirmas que este pedido ya fue entregado al cliente?"))return;
+  const btn=Array.from(document.querySelectorAll("#actionArea button")).find(b=>b.textContent.includes("MARCAR"));
   if(btn){btn.disabled=true;btn.textContent="Actualizando...";}
-
-  const {error}=await sb.from("pedidos").update({estado:"Entregado"}).eq("id",id);
-
+  const {error}=await sb.rpc("marcar_pedido_entregado",{p_pedido_id:id});
   if(error){
-    alert("No se pudo actualizar el pedido. Verifica las políticas de Supabase.");
+    alert("No se pudo actualizar el pedido: "+(error.message||"Error de permisos."));
     console.error(error);
     if(btn){btn.disabled=false;btn.textContent="✓  MARCAR COMO ENTREGADO";}
     return;
   }
-
   pedido.estado="Entregado";
   modalBg.classList.remove("open");
   actualizarEstadisticas();
@@ -558,12 +632,16 @@ document.getElementById("loginForm").addEventListener("submit",async e=>{
     return;
   }
 
-  if(!esAdministrador(data.user)){
+  usuarioActual=data.user;
+  rolActual=await obtenerRol(data.user);
+  if(!rolActual){
     await sb.auth.signOut();
-    msg.textContent="Este usuario no tiene autorización de administrador.";
+    usuarioActual=null;rolActual=null;
+    msg.textContent="Esta cuenta no tiene un rol autorizado en LEYAL.";
     return;
   }
 
+  actualizarInterfazPorRol();
   mostrarApp();
   filtroActual="Pendiente";
   cambiarFiltro("Pendiente");
@@ -573,22 +651,28 @@ document.getElementById("loginForm").addEventListener("submit",async e=>{
 document.getElementById("logoutBtn").addEventListener("click",async()=>{
   await sb.auth.signOut();
   pedidos=[];
+  usuarioActual=null;rolActual=null;
   modalBg.classList.remove("open");
   mostrarLogin();
 });
 
 async function iniciar(){
   const {data:{session}}=await sb.auth.getSession();
-
-  if(session&&esAdministrador(session.user)){
-    mostrarApp();
-    filtroActual="Pendiente";
-    cambiarFiltro("Pendiente");
-    await cargarPedidos();
-  }else{
-    if(session)await sb.auth.signOut();
-    mostrarLogin();
+  if(session){
+    usuarioActual=session.user;
+    rolActual=await obtenerRol(session.user);
+    if(rolActual){
+      actualizarInterfazPorRol();
+      mostrarApp();
+      filtroActual="Pendiente";
+      cambiarFiltro("Pendiente");
+      await cargarPedidos();
+      return;
+    }
+    await sb.auth.signOut();
+    usuarioActual=null;rolActual=null;
   }
+  mostrarLogin();
 }
 
 // Registro funcional de pedidos: Excel, prendas, imágenes y guardado
@@ -600,12 +684,22 @@ function agregarFilaPrenda(datos={}){
  row.innerHTML=`<input placeholder="Nombre" value="${escapar(datos.nombre||"")}" class="g-nombre"><input placeholder="Talla" value="${escapar(datos.talla||"")}" class="g-talla"><input placeholder="Número" value="${escapar(datos.numero||"")}" class="g-numero"><input placeholder="Corte" value="${escapar(datos.corte||"")}" class="g-corte"><button type="button" title="Eliminar" style="border:0;background:#f4e7e7;border-radius:8px;cursor:pointer">×</button>`;
  row.querySelector("button").onclick=()=>row.remove(); garmentRows.appendChild(row);
 }
-function leerPrendasFormulario(){return Array.from(garmentRows.querySelectorAll(".garment-row")).map(r=>({nombre:r.querySelector(".g-nombre").value.trim(),talla:r.querySelector(".g-talla").value.trim(),numero:r.querySelector(".g-numero").value.trim(),corte:r.querySelector(".g-corte").value.trim()})).filter(x=>x.nombre||x.talla||x.numero||x.corte);}
+function leerPrendasFormulario(){return Array.from(garmentRows.querySelectorAll(".garment-row")).map(r=>({nombre:r.querySelector(".g-nombre").value.trim(),talla:r.querySelector(".g-talla").value.trim(),numero:r.querySelector(".g-numero").value.trim(),corte:r.querySelector(".g-corte").value.trim()})).filter(x=>x.nombre||x.talla||x.numero||x.corte).sort(compararPrendas);}
 function limpiarNuevoPedido(){document.getElementById("newCliente").value="";document.getElementById("newDescripcion").value="";document.getElementById("newFotos").value="";document.getElementById("excelFile").value="";document.getElementById("newFotoPreview").innerHTML="";document.getElementById("excelStatus").textContent="";garmentRows.innerHTML="";agregarFilaPrenda();}
-document.getElementById("newOrderBtn").onclick=()=>{newOrderBg.classList.add("open");if(!garmentRows.children.length)agregarFilaPrenda();};
+document.getElementById("newOrderBtn").onclick=()=>{if(!puedeRegistrar())return;newOrderBg.classList.add("open");if(!garmentRows.children.length)agregarFilaPrenda();};
 document.getElementById("closeNewOrder").onclick=()=>newOrderBg.classList.remove("open");
 newOrderBg.addEventListener("click",e=>{if(e.target===newOrderBg)newOrderBg.classList.remove("open")});
 document.getElementById("addGarmentRow").onclick=()=>agregarFilaPrenda();
+garmentRows.addEventListener("focusout",e=>{
+  if(!e.target.matches(".g-talla,.g-numero"))return;
+  // No reordenar mientras el usuario se mueve entre campos de una misma lista.
+  if(e.relatedTarget && garmentRows.contains(e.relatedTarget))return;
+  const rows=Array.from(garmentRows.querySelectorAll(".garment-row"));
+  const values=rows.map(r=>({nombre:r.querySelector(".g-nombre").value,talla:r.querySelector(".g-talla").value,numero:r.querySelector(".g-numero").value,corte:r.querySelector(".g-corte").value}));
+  values.sort(compararPrendas);
+  garmentRows.innerHTML="";
+  values.forEach(agregarFilaPrenda);
+});
 document.getElementById("newFotos").addEventListener("change",e=>{const preview=document.getElementById("newFotoPreview");preview.innerHTML="";Array.from(e.target.files||[]).forEach(file=>{const img=document.createElement("img");img.alt=file.name;img.src=URL.createObjectURL(file);preview.appendChild(img);});});
 function normalizarCabecera(v){return String(v||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");}
 document.getElementById("excelFile").addEventListener("change",async e=>{
@@ -615,13 +709,13 @@ document.getElementById("excelFile").addEventListener("change",async e=>{
  const headers=Object.keys(rows[0]);const map={};for(const key of Object.keys(aliases)){map[key]=headers.find(h=>aliases[key].map(normalizarCabecera).includes(normalizarCabecera(h)));}
  if(!map.nombre||!map.talla||!map.numero)throw new Error("No identifico las columnas obligatorias. Se requieren nombre, talla y numero. Revisa los encabezados de tu Excel.");
  const parsed=rows.map(r=>({nombre:String(r[map.nombre]||"").trim().toUpperCase(),talla:String(r[map.talla]||"").trim().toUpperCase(),numero:String(r[map.numero]||"").trim().toUpperCase(),corte:map.corte?String(r[map.corte]||"").trim().toUpperCase():""})).filter(x=>x.nombre||x.talla||x.numero||x.corte);
- if(!parsed.length)throw new Error("No encontré prendas con datos en el archivo.");garmentRows.innerHTML="";parsed.forEach(agregarFilaPrenda);excelStatus.textContent="Se cargaron "+parsed.length+" prendas desde Excel. Puedes editarlas antes de guardar.";
+ if(!parsed.length)throw new Error("No encontré prendas con datos en el archivo.");parsed.sort(compararPrendas);garmentRows.innerHTML="";parsed.forEach(agregarFilaPrenda);excelStatus.textContent="Se cargaron "+parsed.length+" prendas desde Excel. Puedes editarlas antes de guardar.";
  }catch(err){excelStatus.style.color="#b13d3d";excelStatus.textContent=err.message||"Error leyendo el archivo.";console.error(err);}
 });
 document.getElementById("saveNewOrder").addEventListener("click",async()=>{
  const btn=document.getElementById("saveNewOrder");const cliente=document.getElementById("newCliente").value.trim().toUpperCase();const descripcion=document.getElementById("newDescripcion").value.trim().toUpperCase();const prendas=leerPrendasFormulario().map(x=>({nombre:x.nombre.toUpperCase(),talla:x.talla.toUpperCase(),numero:x.numero.toUpperCase(),corte:x.corte.toUpperCase()}));const fotos=Array.from(document.getElementById("newFotos").files||[]);
  if(!cliente){alert("Escribe el nombre del cliente.");return;}if(!prendas.length){alert("Agrega al menos una prenda, manualmente o desde Excel.");return;}
- const user=(await sb.auth.getUser()).data.user;if(!esAdministrador(user)){alert("No tienes permiso para registrar pedidos.");return;}
+ const user=(await sb.auth.getUser()).data.user;if(!puedeRegistrar()){alert("No tienes permiso para registrar pedidos.");return;}
  btn.disabled=true;btn.textContent="GUARDANDO PEDIDO...";
  let pedidoCreado=null;let rutasSubidas=[];
  try{
@@ -633,6 +727,85 @@ document.getElementById("saveNewOrder").addEventListener("click",async()=>{
  }catch(err){console.error(err);let extra="";if(pedidoCreado)extra=" El pedido #"+pedidoCreado.id+" pudo quedar creado parcialmente; revisa Supabase antes de volver a intentarlo.";alert("No se pudo completar el registro: "+(err.message||err.error_description||err.toString())+extra);}
  finally{btn.disabled=false;btn.textContent="GUARDAR PEDIDO";}
 });
+
+
+// Administración de cuentas mediante la Edge Function protegida.
+const usersBg=document.getElementById("usersBg");
+const usersList=document.getElementById("usersList");
+const userMessage=document.getElementById("userMessage");
+
+async function llamarGestionUsuarios(payload){
+  const {data,error}=await sb.functions.invoke("gestionar-usuarios",{body:payload});
+  if(error)throw new Error(error.message||"No se pudo contactar la función gestionar-usuarios.");
+  if(data?.success===false)throw new Error(data.error||data.message||"La operación no se pudo completar.");
+  return data;
+}
+
+async function cargarUsuarios(){
+  usersList.textContent="Cargando usuarios...";
+  try{
+    const data=await llamarGestionUsuarios({action:"listar"});
+    const users=data.users||[];
+    if(!users.length){usersList.innerHTML='<p class="user-muted">Todavía no hay cuentas de propietario o costurero.</p>';return;}
+    usersList.innerHTML='<div class="user-table-wrap"><table class="user-table"><thead><tr><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>'+
+      users.map(u=>`<tr data-user-id="${escapar(u.id)}">
+        <td>${escapar(u.email||"Sin correo")}</td>
+        <td><select class="role-select"><option value="propietario" ${u.rol==="propietario"?"selected":""}>Propietario</option><option value="costurero" ${u.rol==="costurero"?"selected":""}>Costurero</option></select></td>
+        <td>${u.activo?"ACTIVO":"DESACTIVADO"}</td>
+        <td><div class="user-actions"><button class="role-save" style="background:#e8efeb">Guardar rol</button><button class="password-change" style="background:#e8edf7">Contraseña</button><button class="toggle-user" style="background:${u.activo?"#f8e9e7":"#e5f3e9"}">${u.activo?"Desactivar":"Activar"}</button></div></td>
+      </tr>`).join("")+
+      '</tbody></table></div>';
+    usersList.querySelectorAll("tr[data-user-id]").forEach(row=>{
+      const id=row.dataset.userId;
+      row.querySelector(".role-save").onclick=async()=>{
+        try{await llamarGestionUsuarios({action:"cambiar_rol",user_id:id,rol:row.querySelector(".role-select").value});userMessage.textContent="Rol actualizado correctamente.";await cargarUsuarios();}
+        catch(e){userMessage.textContent=e.message;}
+      };
+      row.querySelector(".password-change").onclick=async()=>{
+        const password=prompt("Escribe la nueva contraseña (mínimo 6 caracteres):");
+        if(password===null)return;
+        if(password.length<6){alert("La contraseña debe tener al menos 6 caracteres.");return;}
+        try{await llamarGestionUsuarios({action:"cambiar_contrasena",user_id:id,password});userMessage.textContent="Contraseña actualizada correctamente.";}
+        catch(e){userMessage.textContent=e.message;}
+      };
+      row.querySelector(".toggle-user").onclick=async()=>{
+        const active=row.querySelector(".toggle-user").textContent.trim()==="Desactivar";
+        if(!confirm(active?"¿Desactivar esta cuenta?":"¿Reactivar esta cuenta?"))return;
+        try{await llamarGestionUsuarios({action:"cambiar_estado",user_id:id,activo:!active});userMessage.textContent="Estado de la cuenta actualizado.";await cargarUsuarios();}
+        catch(e){userMessage.textContent=e.message;}
+      };
+    });
+  }catch(e){
+    usersList.textContent="No se pudieron cargar las cuentas: "+e.message;
+    console.error(e);
+  }
+}
+
+document.getElementById("usersBtn").addEventListener("click",async()=>{
+  if(!puedeGestionarUsuarios())return;
+  userMessage.textContent="";
+  usersBg.classList.add("open");
+  await cargarUsuarios();
+});
+document.getElementById("closeUsers").addEventListener("click",()=>usersBg.classList.remove("open"));
+usersBg.addEventListener("click",e=>{if(e.target===usersBg)usersBg.classList.remove("open");});
+document.getElementById("createUserBtn").addEventListener("click",async()=>{
+  const email=document.getElementById("userEmail").value.trim();
+  const password=document.getElementById("userPassword").value;
+  const rol=document.getElementById("userRole").value;
+  if(!email||password.length<6){userMessage.textContent="Ingresa un correo válido y una contraseña de al menos 6 caracteres.";return;}
+  const btn=document.getElementById("createUserBtn");
+  btn.disabled=true;btn.textContent="CREANDO...";
+  try{
+    await llamarGestionUsuarios({action:"crear",email,password,rol});
+    userMessage.textContent="Cuenta creada correctamente.";
+    document.getElementById("userEmail").value="";
+    document.getElementById("userPassword").value="";
+    await cargarUsuarios();
+  }catch(e){userMessage.textContent=e.message;console.error(e);}
+  finally{btn.disabled=false;btn.textContent="CREAR CUENTA";}
+});
+
 
 iniciar();
 </script>
