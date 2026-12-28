@@ -222,7 +222,7 @@ button,input{font-family:inherit}
     </section>
 
     <section class="toolbar">
-      <input class="search" id="search" type="search" placeholder="Buscar por cliente, pedido o descripción...">
+      <input class="search" id="search" type="text" name="leyal_busqueda_pedidos" autocomplete="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" placeholder="Buscar por cliente, pedido o descripción...">
       <div class="filters">
         <button class="filter active" data-filter="Pendiente">Pendientes</button>
         <button class="filter" data-filter="Entregado">Entregados</button>
@@ -312,6 +312,12 @@ const loginScreen = document.getElementById("loginScreen");
 const appScreen = document.getElementById("appScreen");
 const ordersEl = document.getElementById("orders");
 const searchEl = document.getElementById("search");
+// Evita que el navegador o un gestor de contraseñas coloque el correo
+// de inicio de sesión en el buscador de pedidos.
+searchEl.value = "";
+function limpiarBusquedaPedidos(){
+  searchEl.value = "";
+}
 const modalBg = document.getElementById("modalBg");
 
 async function obtenerRol(user){
@@ -335,11 +341,13 @@ function mostrarLogin(mensaje=""){
 }
 
 function mostrarApp(){
+  limpiarBusquedaPedidos();
   loginScreen.classList.add("hidden");
   appScreen.classList.remove("hidden");
 }
 
 async function cargarPedidos(){
+  limpiarBusquedaPedidos();
   ordersEl.innerHTML='<div class="loading">Consultando pedidos...</div>';
 
   const {data:lista,error}=await sb
